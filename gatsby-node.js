@@ -24,7 +24,38 @@ const redirectToHtaccessStringFactory =
 //   isPermanent ? "301" : "302"
 // } ${pathPrefix}${fromPath} ${pathPrefix}${toPath}`;
 
-exports.onPostBuild = ({ store }, pluginOptions) => {
+function updateRedirects(existing, content) {
+  const begin = "# BEGIN gatsby-plugin-htaccess-redirects";
+  const end = "# END gatsby-plugin-htaccess-redirects";
+  const block = begin + content + end;
+  const markers = [...existing.matchAll(/^# (BEGIN|END) gatsby-plugin-htaccess-redirects$/gm)];
+
+  if (!markers.length) {
+    const separator = existing && !existing.endsWith("\n") ? "\n" : "";
+    return existing + separator + block + "\n";
+  }
+
+  // Never guess which lines are safe to replace.
+  if (markers.length !== 2 || markers[0][0] !== begin || markers[1][0] !== end) {
+    throw new Error("Unexpected gatsby-plugin-htaccess-redirects markers in .htaccess");
+  }
+  return (
+    existing.slice(0, markers[0].index) +
+    block +
+    existing.slice(markers[1].index + end.length)
+  );
+}
+
+async function readIfPresent(file) {
+  try {
+    return await fs.readFile(file, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT") return "";
+    throw error;
+  }
+}
+
+exports.onPostBuild = async ({ store }, pluginOptions) => {
   const {
     // This is the default pattern
     pattern = defaultPattern,
@@ -56,19 +87,12 @@ exports.onPostBuild = ({ store }, pluginOptions) => {
     .map(redirectToHtaccessString, redirects)
     .join("\n")}${suffix ? "\n" + suffix : ""}\n`;
 
-  // Return a promise chain
-  return (
-    fs
-      // Make sure that our .htaccess file and all its required parent
-      // directories exist
-      .ensureFile(htaccessPath)
-      .then(() => {
-        // Write the contents of the file
-        return fs.writeFile(htaccessPath, htaccessContent, { flag: "a" });
-      })
-      .catch((e) => {
-        // Log any errors thrown
-        console.error("onPostBuild error #hq0Kxa", JSON.stringify(e));
-      })
-  );
+  // Gatsby normally copies static files to public before onPostBuild. Keep
+  // other plugins' rules there, even if they follow our redirects.
+  const existing =
+    (await readIfPresent(htaccessPath)) ||
+    (await readIfPresent(path.join(program.directory, "static/.htaccess")));
+  const output = updateRedirects(existing, htaccessContent);
+
+  if (output !== existing) await fs.outputFile(htaccessPath, output);
 };
