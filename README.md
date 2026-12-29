@@ -1,6 +1,9 @@
 htaccess Redirects in Gatsby
 ---
 
+> [!CAUTION]
+> This plugin is no longer maintained. If you publish a fork, post an issue and we'll be happy to point to that fork here.
+
 If you want to host your Gatsby output with Apache, you can use a `.htaccess`
 file to have redirects processed server side. This plugin builds that file for
 you.
