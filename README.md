@@ -22,8 +22,14 @@ Here's an example:
 },
 ```
 
-NOTE: It's recommended to create an empty `.htaccess` file in `static/`. This
-plugin will **append** to an existing `.htaccess` file.
+You can put your own rules in `static/.htaccess` or omit the file entirely.
+The plugin appends a block marked with `# BEGIN gatsby-plugin-htaccess-redirects`
+and `# END gatsby-plugin-htaccess-redirects` to `public/.htaccess`. Later builds
+replace just that block, preserving rules outside it. If the output file is
+missing or empty, the plugin starts with `static/.htaccess` when available.
+
+When upgrading, remove any old unmarked redirects from `public/.htaccess`
+once. The plugin treats unmarked lines as your own rules.
 
 ## Advanced Options
 
